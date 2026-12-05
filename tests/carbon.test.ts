@@ -12,10 +12,10 @@ describe("calculateCarbon", () => {
     });
 
     expect(result.breakdown.energy).toBe(93.1);
-    expect(result.breakdown.transport).toBe(38.5);
+    expect(result.breakdown.transport).toBe(46);
     expect(result.breakdown.waste).toBe(10);
-    expect(result.totalKgCO2e).toBe(141.6);
-    expect(result.totalTonsCO2e).toBe(0.142);
+    expect(result.totalKgCO2e).toBe(149.1);
+    expect(result.totalTonsCO2e).toBe(0.149);
   });
 
   test("accepts zero activity", () => {

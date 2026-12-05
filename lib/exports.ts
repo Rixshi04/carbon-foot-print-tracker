@@ -10,9 +10,11 @@ export const EXPORT_FIELDS: { key: keyof CarbonInput; label: string; unit: strin
   { key: "wasteKg", label: "Waste", unit: "kg / month" }
 ];
 
-export function buildCsv(input: CarbonInput, result: CarbonResult, recommendations: string[], generatedAt = new Date()): string {
+export type ReportContext = { month: string; sample: boolean };
+
+export function buildCsv(input: CarbonInput, result: CarbonResult, recommendations: string[], generatedAt = new Date(), context?: ReportContext): string {
   const rows: (string | number)[][] = [
-    ["Carbon Footprint Summary"], ["Generated", generatedAt.toISOString()], [],
+    ["Carbon Footprint Summary"], ["Generated", generatedAt.toISOString()], ...(context ? [["Reporting month", context.month], ["Data type", context.sample ? "Example" : "Personal"]] : []), [],
     ["Input", "Value", "Unit"],
     ...EXPORT_FIELDS.map((field) => [field.label, input[field.key], field.unit]),
     [], ["Emissions", "kg CO2e"], ["Energy", result.breakdown.energy],
@@ -24,11 +26,12 @@ export function buildCsv(input: CarbonInput, result: CarbonResult, recommendatio
   return rows.map((row) => row.map((value) => cell(value ?? "")).join(",")).join("\n");
 }
 
-export function createPdf(input: CarbonInput, result: CarbonResult, recommendations: string[], generatedAt = new Date()): jsPDF {
+export function createPdf(input: CarbonInput, result: CarbonResult, recommendations: string[], generatedAt = new Date(), context?: ReportContext): jsPDF {
   const pdf = new jsPDF();
   let y = 20;
   pdf.setFontSize(20); pdf.text("Carbon Footprint Summary", 20, y); y += 10;
   pdf.setFontSize(10); pdf.text(`Generated: ${generatedAt.toLocaleString()}`, 20, y); y += 14;
+  if (context) { pdf.text("Reporting month: " + context.month + " | " + (context.sample ? "Example data" : "Personal data"), 20, y); y += 8; }
   pdf.setFontSize(16); pdf.text(`Total: ${result.totalKgCO2e} kg CO2e / month`, 20, y); y += 7;
   pdf.setFontSize(11); pdf.text(`Equivalent: ${result.totalTonsCO2e} tonnes CO2e`, 20, y); y += 14;
   pdf.setFontSize(14); pdf.text("Activity inputs", 20, y); y += 8; pdf.setFontSize(10);
