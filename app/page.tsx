@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { getRecommendations, CarbonInput } from "../lib/carbon";
 import { buildCsv, createPdf, downloadCsv, downloadPdf, EXPORT_FIELDS } from "../lib/exports";
 
-import { MonthlyRecord, STORAGE_KEY, currentMonth, makeRecord, parseHistory, upsertRecord, comparison, previousMonth } from "../lib/history";
+import { MonthlyRecord, STORAGE_KEY, currentMonth, makeRecord, parseHistory, upsertRecord, comparison, previousMonth, validMonth } from "../lib/history";
 
 const initialInput: CarbonInput = {
   electricityKwh: 0, fuelLiters: 0, carKm: 0, publicTransportKm: 0, flightKm: 0, wasteKg: 0
@@ -45,6 +45,7 @@ export default function Home() {
   const [sampleMode, setSampleMode] = useState(false);
   const [historyReady, setHistoryReady] = useState(false);
   const [message, setMessage] = useState("");
+  const [target, setTarget] = useState(20);
   useEffect(() => {
     setMonth(currentMonth());
     try { setHistory(parseHistory(localStorage.getItem(STORAGE_KEY))); }
@@ -59,7 +60,7 @@ export default function Home() {
   }
   const result = snapshot?.result ?? null;
   const recommendations = result ? getRecommendations(result) : [];
-  const changed = snapshot !== null && (month !== snapshot.month || EXPORT_FIELDS.some(({ key }) => input[key] !== snapshot.input[key]));
+  const changed = snapshot !== null && (month !== snapshot.month || sampleMode !== snapshot.sample || EXPORT_FIELDS.some(({ key }) => input[key] !== snapshot.input[key]));
 
   function updateField(key: keyof CarbonInput, value: string) {
     setInput(current => ({ ...current, [key]: value === "" ? 0 : Number(value) }));
@@ -99,7 +100,7 @@ export default function Home() {
   const date = () => snapshot?.month ?? month;
   const change = snapshot && !changed ? comparison(history, snapshot) : null;
   function loadDemo() {
-    const monthToUse = month || currentMonth();
+    const monthToUse = validMonth(month) ? month : currentMonth();
     const prior = previousMonth(monthToUse);
     const older = previousMonth(prior);
     let records = history;
@@ -121,7 +122,7 @@ export default function Home() {
     setSampleMode(record.sample);
     setSnapshot(record);
     setError("");
-    document.getElementById("activity")?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("activity")?.scrollIntoView?.({ behavior: "smooth" });
   }
 
   return (
@@ -154,7 +155,7 @@ export default function Home() {
           <div className="summary" aria-live="polite"><div><p className="eyebrow">TOTAL MONTHLY EMISSIONS</p><div className="total">{result ? result.totalKgCO2e.toLocaleString() : "—"} <span>kg</span></div><p className="tons">{result ? result.totalTonsCO2e + " tonnes CO₂e" : "Awaiting your first calculation"}</p></div><div className="donut" style={{ background: chart }} aria-hidden="true"><div><Icon name="leaf"/></div></div></div>
           {change && <div className="comparison"><strong>{change.delta > 0 ? "+" : ""}{change.delta.toLocaleString()} kg</strong> vs previous month{change.percent !== null ? " (" + (change.percent > 0 ? "+" : "") + change.percent + "%)" : ""}</div>}<div className="breakdown"><h3>Emission breakdown</h3>{shares.map(category => <div className="bar-row" key={category.key}><div className="bar-label"><span><i style={{background:category.color}}/>{category.label}</span><b>{result ? category.value.toLocaleString() + " kg" : "—"} <small>{result ? Math.round(category.share) + "%" : ""}</small></b></div><div className="bar"><i style={{width: category.share + "%", background:category.color}}/></div></div>)}</div>
           <div className="insights"><div className="insight-heading"><span className="group-icon"><Icon name="chart"/></span><div><h3>Where to focus</h3><p>{largest ? largest.label + " is your biggest measured contributor." : result ? "No emissions recorded in these inputs." : "Personalized tips appear after calculation."}</p></div></div>{result && sum > 0 && <ul>{recommendations.map(item => <li key={item}>{item}</li>)}</ul>}</div>
-          <button className="primary-button save-button" type="button" disabled={!snapshot || changed || !historyReady} onClick={() => { if(snapshot) persist(upsertRecord(history, snapshot)); }}>Save monthly record</button><div className="export-actions"><button type="button" disabled={!snapshot || changed} onClick={() => { if(snapshot) downloadCsv(buildCsv(snapshot.input, snapshot.result, recommendations), "carbon-footprint-" + date() + ".csv"); }}><Icon name="download"/> Download CSV</button><button type="button" disabled={!snapshot || changed} onClick={() => { if(snapshot) downloadPdf(createPdf(snapshot.input, snapshot.result, recommendations), "carbon-footprint-" + date() + ".pdf"); }}><Icon name="download"/> Download PDF</button></div>
+          <button className="primary-button save-button" type="button" disabled={!snapshot || changed || !historyReady} onClick={() => { if(snapshot) persist(upsertRecord(history, snapshot)); }}>Save monthly record</button><div className="target-box"><label htmlFor="target">Plan a reduction: <strong>{target}%</strong></label><input id="target" type="range" min="5" max="50" step="5" value={target} onChange={e => setTarget(Number(e.target.value))}/><p>{result ? "Target: " + (result.totalKgCO2e * (1 - target / 100)).toFixed(2) + " kg/month — reduce by " + (result.totalKgCO2e * target / 100).toFixed(2) + " kg." : "Calculate a footprint to estimate a reduction target."}</p></div><div className="export-actions"><button type="button" disabled={!snapshot || changed} onClick={() => { if(snapshot) downloadCsv(buildCsv(snapshot.input, snapshot.result, recommendations), "carbon-footprint-" + date() + ".csv"); }}><Icon name="download"/> Download CSV</button><button type="button" disabled={!snapshot || changed} onClick={() => { if(snapshot) downloadPdf(createPdf(snapshot.input, snapshot.result, recommendations), "carbon-footprint-" + date() + ".pdf"); }}><Icon name="download"/> Download PDF</button></div>
         </section>
       </div>
       <section className="card history-card" id="history">
